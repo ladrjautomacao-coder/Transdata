@@ -9,7 +9,7 @@ import { VitePWA } from "vite-plugin-pwa";
 // e divide com ele o mesmo login. O Gerenciador repassa /transdata/* para este projeto da Vercel,
 // que por isso publica tudo dentro de dist/transdata.
 const BASE = "/transdata/";
-const PORTAL = "https://gerenciador-transdata.vercel.app";
+const PORTAL = "https://tdnegocios.com";
 const ENDERECO_ANTIGO = "projetostransdata.vercel.app";
 
 /**
