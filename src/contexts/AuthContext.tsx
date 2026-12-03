@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
-import { Session, User } from "@supabase/supabase-js";
+import { AuthChangeEvent, Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
 import { getMyAccessStatus } from "@/lib/accessRpc";
@@ -33,6 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [managerId, setManagerId] = useState<string | null>(null);
   const [accessPending, setAccessPending] = useState(false);
   const requestIdRef = useRef(0);
+  // De quem são os dados carregados (perfil, papéis, GP); null antes do primeiro carregamento
+  const carregadoParaRef = useRef<string | null | undefined>(undefined);
 
   const resetUserData = () => {
     setProfile(null);
@@ -70,10 +72,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // recente encerra o loading, senão as rotas protegidas veem isAdmin=false e redirecionam.
     let applySeq = 0;
 
-    const applySession = async (session: Session | null) => {
+    const applySession = async (session: Session | null, evento?: AuthChangeEvent) => {
       if (!isMounted) return;
-      const seq = ++applySeq;
+      const novoId = session?.user?.id ?? null;
 
+      // Mesma pessoa: o Supabase avisa "SIGNED_IN" toda vez que a aba volta ao foco e "TOKEN_REFRESHED" a
+      // cada renovação (também quando outra aba do portal renova, pois o login é o mesmo). Só atualiza a
+      // sessão: sem tela de carregamento e com o mesmo `user`. Antes, a página inteira era desmontada e o
+      // que a pessoa estava preenchendo (e ainda não tinha salvado) se perdia ao trocar de aba.
+      if (carregadoParaRef.current !== undefined && novoId === carregadoParaRef.current) {
+        setSession(session);
+        if (evento === "USER_UPDATED") setUser(session?.user ?? null);
+        return;
+      }
+
+      const seq = ++applySeq;
+      carregadoParaRef.current = undefined;
       setLoading(true);
       setSession(session);
       setUser(session?.user ?? null);
@@ -85,7 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetUserData();
       }
 
-      if (isMounted && seq === applySeq) setLoading(false);
+      if (isMounted && seq === applySeq) {
+        carregadoParaRef.current = novoId;
+        setLoading(false);
+      }
     };
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
@@ -93,9 +110,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await applySession(session);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (!initialized) return;
-      void applySession(session);
+      void applySession(session, event);
     });
 
     return () => {

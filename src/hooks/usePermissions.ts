@@ -1,20 +1,26 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { checkPerm, PermissionsShape, PermModule, PermAction, PermSection } from "@/lib/permissions";
 
 export function usePermissions() {
   const { user, isAdmin, loading: authLoading } = useAuth();
+  // Só a troca de pessoa recarrega (a renovação do login não muda o id)
+  const userId = user?.id ?? null;
   const [perms, setPerms] = useState<PermissionsShape | null>(null);
   const [loading, setLoading] = useState(true);
+  // Já carregou para esta pessoa: recargas não voltam para "carregando". Senão o PermissionRoute
+  // troca a página pelo spinner e o que estava sendo preenchido se perde.
+  const carregadoPara = useRef<string | null | undefined>(undefined);
 
   const load = useCallback(async () => {
-    if (!user) { setPerms(null); setLoading(false); return; }
-    setLoading(true);
-    const { data, error } = await supabase.rpc("get_effective_permissions", { _user_id: user.id });
+    if (!userId) { setPerms(null); setLoading(false); carregadoPara.current = null; return; }
+    if (carregadoPara.current !== userId) setLoading(true);
+    const { data, error } = await supabase.rpc("get_effective_permissions", { _user_id: userId });
     if (!error) setPerms((data as PermissionsShape) || {});
+    carregadoPara.current = userId;
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => {
     if (!authLoading) load();
