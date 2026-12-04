@@ -217,11 +217,13 @@ Deno.serve(async (req) => {
           });
         }
 
-        const recoveryClient = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, {
+        // (até 04/12/2026 usava SUPABASE_URL sem declarar: o "Reset Senha" falhava sempre com erro 500)
+        const recoveryClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
           auth: { persistSession: false, autoRefreshToken: false },
         });
-        const origin = req.headers.get("origin") ?? "https://projetostransdata.vercel.app";
-        const redirectTo = new URL("/reset-password", origin).toString();
+        // O link de redefinir senha sempre volta para o portal (login único). Nunca usar a origem da
+        // requisição: uma origem forjada mandaria o link de recuperação para outro site.
+        const redirectTo = "https://tdnegocios.com/reset-password";
         const { error } = await recoveryClient.auth.resetPasswordForEmail(targetUser.user.email, { redirectTo });
         if (error) throw error;
         return new Response(JSON.stringify({ success: true, message: "Email de recuperação enviado" }), {
