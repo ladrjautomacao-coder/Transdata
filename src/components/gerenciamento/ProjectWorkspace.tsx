@@ -305,6 +305,7 @@ export function ProjectWorkspace({ id, onBack }: { id: string; onBack: () => voi
   const BOTAO_TAP = "Gerar documento TAP";
   const userName = profile?.full_name ?? "Você";
   const reuniaoPe = m2.estado.contato.registradoEm ? m2.estado.contato.reuniaoPe : null;
+  const modalidadePe = m2.estado.contato.modalidade;
   // o progresso do projeto soma as atividades de todos os módulos (a lateral sai desta lista)
   const modulos: (ModuloProgresso &{ numero: ModuloNum })[] = [
     {
@@ -319,7 +320,7 @@ export function ProjectWorkspace({ id, onBack }: { id: string; onBack: () => voi
         </Button>
       ),
     },
-    { numero: "02", nome: MODULO_02.nome, atividades: lista02, extra: <ReuniaoPe reuniaoPe={reuniaoPe} /> },
+    { numero: "02", nome: MODULO_02.nome, atividades: lista02, extra: <ReuniaoPe reuniaoPe={reuniaoPe} modalidade={modalidadePe} /> },
     { numero: "03", nome: MODULO_03.nome, atividades: lista03, rotuloBloqueado: "Esperando outra atividade" },
     {
       numero: "04", nome: MODULO_04.nome, atividades: lista04, rotuloBloqueado: "Aguardando etapa anterior",
@@ -417,7 +418,7 @@ export function ProjectWorkspace({ id, onBack }: { id: string; onBack: () => voi
         ) : modulo === "02" ? (
           <div className="flex min-w-0 flex-col gap-4">
             <DestaqueModulo numero={MODULO_02.numero} nome={MODULO_02.nome} resumo={MODULO_02.resumo} proxima={and02.proxima?.titulo} feitas={and02.feitas} total={and02.total}>
-              <ReuniaoPe reuniaoPe={reuniaoPe} />
+              <ReuniaoPe reuniaoPe={reuniaoPe} modalidade={modalidadePe} />
             </DestaqueModulo>
             <Modulo02 project={project} estado={m2.estado} onChange={u => m2.setEstado(u)} userName={userName} emailCliente={estado.carrier.para} />
           </div>
@@ -430,7 +431,7 @@ export function ProjectWorkspace({ id, onBack }: { id: string; onBack: () => voi
         ) : (
           <div className="flex min-w-0 flex-col gap-4">
             <DestaqueModulo numero={MODULO_03.numero} nome={MODULO_03.nome} resumo={MODULO_03.resumo} proxima={and03.proxima?.titulo} feitas={and03.feitas} total={and03.total}>
-              <ReuniaoPe reuniaoPe={reuniaoPe} />
+              <ReuniaoPe reuniaoPe={reuniaoPe} modalidade={modalidadePe} />
             </DestaqueModulo>
             <Modulo03 project={project} estado={m3.estado} onChange={u => m3.setEstado(u)} userName={userName} cartoesLevados={cartoesLevados}
               reuniaoPe={m2.estado.contato.registradoEm ? m2.estado.contato.reuniaoPe || null : null}

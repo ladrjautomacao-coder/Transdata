@@ -85,6 +85,8 @@ describe("normalizarModulo02", () => {
     const e = normalizarModulo02({ contato: { reuniaoPe: "2026-11-10T09:00", registradoEm: "2026-10-28T10:00:00Z" }, custos: { registradoEm: "2026-10-28T11:00:00Z" } });
     expect(e.contato.reuniaoPe).toBe("2026-11-10T09:00");
     expect(e.contato.local).toBe("");
+    // agendamentos de antes de 04/12/2026 não dizem se a reunião é presencial ou remota
+    expect(e.contato.modalidade).toBe("");
     expect(e.custos.registradoEm).toBe("2026-10-28T11:00:00Z");
     expect(e.custos.por).toBe("");
     expect(e.software).toEqual(modulo02Vazio().software);
@@ -99,7 +101,7 @@ describe("e-mails da visita de PE", () => {
     project_type: { name: "Implantação" }, project_segment: null, project_solutions: [{ solution: { name: "Bilhetagem" } }, { solution: { name: "ITS" } }],
   } as unknown as GerProject;
   const e = modulo02Vazio();
-  e.contato = { com: "", reuniaoPe: "2026-11-10T09:00", local: "Garagem central", registradoEm: "2026-10-28T10:00:00Z", por: "Luiz" };
+  e.contato = { com: "", reuniaoPe: "2026-11-10T09:00", modalidade: "presencial", local: "Garagem central", registradoEm: "2026-10-28T10:00:00Z", por: "Luiz" };
   e.custos = { registradoEm: "2026-10-29T09:00:00Z", por: "Luiz" };
   e.aprovacao = { para: "carla@cliente.com", enviadoEm: null, aprovadoPor: "Carla Souza", aprovadoEm: "2026-10-30", registradoEm: "2026-10-30T12:00:00Z" };
   e.reservas = { deslocamento: "LATAM XKQ7PL", hospedagem: "Hotel Central", registradoEm: "2026-10-31T09:00:00Z", por: "Luiz" };
@@ -110,8 +112,14 @@ describe("e-mails da visita de PE", () => {
     expect(t).not.toContain("Carla");
     expect(emailTextoCustos(project, { ...e, contato: { ...e.contato, com: "Carla Souza" } }, "Luiz Alves")).toContain("Olá, Carla,");
     expect(t).toContain("seguem em anexo os custos estimados");
-    expect(t).toContain("Reunião de Projeto Executivo: 10/11/2026 às 09:00, Garagem central");
+    expect(t).toContain("Reunião de Projeto Executivo: 10/11/2026 às 09:00 (presencial), Garagem central");
     expect(t).not.toContain("TOTAL");
+  });
+  it("reunião remota e agendamento antigo, sem o formato", () => {
+    const remota = { ...e, contato: { ...e.contato, modalidade: "remota" as const, local: "Teams" } };
+    expect(emailTextoCustos(project, remota, "Luiz")).toContain("Reunião de Projeto Executivo: 10/11/2026 às 09:00 (remota), Teams");
+    const antigo = { ...e, contato: { ...e.contato, modalidade: "" as const } };
+    expect(emailTextoCustos(project, antigo, "Luiz")).toContain("Reunião de Projeto Executivo: 10/11/2026 às 09:00, Garagem central");
   });
   const comprovantes = [{ tipo: "Passagem aérea", descricao: "LATAM ida e volta", arquivo: "latam.jpg" }, { tipo: "Hospedagem", descricao: "", arquivo: "hotel.png" }];
   it("comprovantes ao Financeiro: dados do cadastro, da visita e os comprovantes no PDF", () => {

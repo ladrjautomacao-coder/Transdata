@@ -17,9 +17,12 @@ const ou = (v: string | null | undefined) => (v && v.trim() ? v.trim() : "—");
 /** Cidades da operação; sem elas, a cidade do contrato. */
 const destino = (p: GerProject) => cidadesOperacaoTexto(lerCidadesOperacao(p.operation_cities)) || cidadeUf(p) || "—";
 
-/** Reunião de PE: "10/11/2026 às 09:00" (+ local). */
-const reuniaoTexto = (e: Modulo02Estado) =>
-  e.contato.reuniaoPe ? `${dataHoraBr(e.contato.reuniaoPe)}${e.contato.local.trim() ? `, ${e.contato.local.trim()}` : ""}` : "—";
+/** Reunião de PE: "10/11/2026 às 09:00" (+ " (presencial)" ou " (remota)") (+ local ou link). */
+const reuniaoTexto = (e: Modulo02Estado) => {
+  const c = e.contato;
+  if (!c.reuniaoPe) return "—";
+  return `${dataHoraBr(c.reuniaoPe)}${c.modalidade ? ` (${c.modalidade})` : ""}${c.local.trim() ? `, ${c.local.trim()}` : ""}`;
+};
 
 /* ─── Pedaços do HTML ─── */
 const LINHA = "border-top:1px solid #e3dcec;";

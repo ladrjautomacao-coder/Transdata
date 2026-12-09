@@ -29,13 +29,22 @@ export const MODULO_02 = {
 /** Onde o GP simula os custos da viagem e pede o adiantamento de verba. */
 export const ONFLY_URL = "https://app.onfly.com/login";
 
+/** Como a reunião de PE acontece: na sede do cliente ou por vídeo. */
+export type ModalidadePe = "presencial" | "remota";
+export const MODALIDADES_PE: { id: ModalidadePe; nome: string }[] = [
+  { id: "presencial", nome: "Presencial" },
+  { id: "remota", nome: "Remota" },
+];
+
 /** Estado do módulo 02 de um projeto (gravado inteiro em gerenciamento_modulo02.estado). */
 export interface Modulo02Estado {
   /**
    * `reuniaoPe`: data e hora da reunião de PE (AAAA-MM-DDThh:mm, hora local). Agendada (com
    * `registradoEm`), o banco a copia para gerenciamento_modulo02.reuniao_pe_em, para os alertas do PE.
+   * `modalidade`: presencial ou remota (desde 04/12/2026; os agendamentos anteriores ficam vazios).
+   * `local`: o endereço na presencial; a plataforma ou o link na remota.
    */
-  contato: { com: string; reuniaoPe: string; local: string; registradoEm: string | null; por: string };
+  contato: { com: string; reuniaoPe: string; modalidade: ModalidadePe | ""; local: string; registradoEm: string | null; por: string };
   /** Lembrete: os custos são simulados na Onfly; o portal só registra que foram levantados. */
   custos: { registradoEm: string | null; por: string };
   /** `para`: e-mail do cliente; `enviadoEm`: o e-mail dos custos foi copiado; `aprovadoEm`: AAAA-MM-DD. */
@@ -62,7 +71,7 @@ export interface Modulo02Estado {
 }
 
 export const modulo02Vazio = (): Modulo02Estado => ({
-  contato: { com: "", reuniaoPe: "", local: "", registradoEm: null, por: "" },
+  contato: { com: "", reuniaoPe: "", modalidade: "", local: "", registradoEm: null, por: "" },
   custos: { registradoEm: null, por: "" },
   aprovacao: { para: "", enviadoEm: null, aprovadoPor: "", aprovadoEm: "", registradoEm: null },
   reservas: { deslocamento: "", hospedagem: "", registradoEm: null, por: "" },

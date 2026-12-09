@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from "react";
 import {
-  CalendarCheck, CalendarClock, Check, CheckCircle2, Circle, ExternalLink, FileText, KeyRound, Laptop, Lock, Mail, Paperclip, Plane, ScanLine, Wallet,
+  CalendarCheck, CalendarClock, Check, CheckCircle2, Circle, ExternalLink, FileText, KeyRound, Laptop, Lock, Mail, MapPin, Paperclip, Plane, ScanLine, Video, Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { agora, dataBr, dataHoraBr, quando, type GerProject, type SituacaoAtividade } from "@/lib/gerenciamento";
 import {
-  MODULO_02, ONFLY_URL, bloqueio02, diasAtePe, moeda, prazoPe, situacao02, valorBr,
-  type AtividadeId02, type Modulo02Estado,
+  MODALIDADES_PE, MODULO_02, ONFLY_URL, bloqueio02, diasAtePe, moeda, prazoPe, situacao02, valorBr,
+  type AtividadeId02, type ModalidadePe, type Modulo02Estado,
 } from "@/lib/modulo02";
 import {
   assuntoCustos, emailHtmlCustos, emailTextoCustos, linhasVisita,
@@ -42,14 +42,43 @@ function CampoValor({ id, label, value, onChange, className = "" }: { id: string
 }
 
 /** A reunião de PE agendada (ou o aviso de que falta agendar), no medidor e no destaque do módulo. */
-export function ReuniaoPe({ reuniaoPe, sobreMarca = false }: { reuniaoPe: string | null; sobreMarca?: boolean }) {
+export function ReuniaoPe({ reuniaoPe, modalidade = "", sobreMarca = false }: { reuniaoPe: string | null; modalidade?: ModalidadePe | ""; sobreMarca?: boolean }) {
   const dias = reuniaoPe ? diasAtePe(reuniaoPe) : null;
   const cor = sobreMarca ? "bg-primary-foreground/15" : reuniaoPe ? "bg-primary/10 text-primary" : "bg-amber-500/15 text-amber-800 dark:text-amber-200";
+  const Icone = !reuniaoPe ? CalendarClock : modalidade === "remota" ? Video : modalidade === "presencial" ? MapPin : CalendarClock;
   return (
     <p className={`inline-flex flex-wrap items-center gap-x-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium ${cor}`}>
-      <CalendarClock className="h-4 w-4 shrink-0" aria-hidden />
-      {reuniaoPe ? <>Reunião de PE: <b>{dataHoraBr(reuniaoPe)}</b>{dias !== null && <span>· {prazoPe(dias)}</span>}</> : "Reunião de PE ainda não agendada"}
+      <Icone className="h-4 w-4 shrink-0" aria-hidden />
+      {reuniaoPe
+        ? <>Reunião de PE{modalidade && ` ${modalidade}`}: <b>{dataHoraBr(reuniaoPe)}</b>{dias !== null && <span>· {prazoPe(dias)}</span>}</>
+        : "Reunião de PE ainda não agendada"}
     </p>
+  );
+}
+
+/** O local digitado; na remota, um link vira "link da reunião" clicável. */
+function LocalOuLink({ texto }: { texto: string }) {
+  const t = texto.trim();
+  if (!/^https?:\/\/\S+$/i.test(t)) return <>{t}</>;
+  return <a href={t} target="_blank" rel="noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">link da reunião</a>;
+}
+
+/** Presencial ou remota: dois botões do mesmo tamanho dos campos ao lado. */
+function EscolhaModalidade({ value, onChange }: { value: ModalidadePe | ""; onChange: (m: ModalidadePe) => void }) {
+  const icones = { presencial: MapPin, remota: Video };
+  return (
+    <div role="radiogroup" aria-labelledby="pe-modalidade" className="mt-1.5 flex gap-1.5">
+      {MODALIDADES_PE.map(m => {
+        const Icone = icones[m.id];
+        const on = value === m.id;
+        return (
+          <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(m.id)}
+            className={`inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none ${on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted"}`}>
+            <Icone className="h-4 w-4" aria-hidden />{m.nome}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -81,30 +110,38 @@ export function Modulo02({ project, estado, onChange, userName, emailCliente }: 
       return (
         <Registro texto="Reunião de PE agendada para " rotulo="Alterar" onDesfazer={() => set("contato", { registradoEm: null })}>
           <b>{dataHoraBr(c.reuniaoPe)}</b>{dias !== null && <> ({prazoPe(dias)})</>}
-          {c.local.trim() && <> · {c.local.trim()}</>}{c.com.trim() && <> · combinado com {c.com.trim()}</>} · registrado por {c.por || userName}
+          {c.modalidade && <> · <b>{c.modalidade}</b></>}
+          {c.local.trim() && <> · <LocalOuLink texto={c.local} /></>}{c.com.trim() && <> · combinado com {c.com.trim()}</>} · registrado por {c.por || userName}
         </Registro>
       );
     }
-    const salvar = () => set("contato", { com: c.com.trim(), registradoEm: agora(), por: userName });
+    const remota = c.modalidade === "remota";
+    const falta = [!c.reuniaoPe && "data e hora da reunião de PE", !c.modalidade && "se a reunião é presencial ou remota"].filter((x): x is string => !!x);
+    const salvar = () => set("contato", { com: c.com.trim(), local: c.local.trim(), registradoEm: agora(), por: userName });
     return (
       <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_230px]">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_230px] lg:grid-cols-[minmax(0,1fr)_230px_auto]">
           <div>
             <Label className="text-xs" htmlFor="pe-com">Contato no cliente</Label>
             <Input id="pe-com" className="mt-1.5 h-9" placeholder="Com quem você falou" value={c.com} onChange={ev => set("contato", { com: ev.target.value })} />
-            <p className="mt-1 text-[11px] text-muted-foreground">Quem vai receber a equipe na reunião.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{remota ? "Quem participa da reunião pelo cliente." : "Quem vai receber a equipe na reunião."}</p>
           </div>
           <div>
             <Label className="text-xs" htmlFor="pe-data">Data e hora da reunião de PE *</Label>
             <Input id="pe-data" type="datetime-local" className="mt-1.5 h-9" value={c.reuniaoPe} onChange={ev => set("contato", { reuniaoPe: ev.target.value })} />
           </div>
+          <div>
+            <Label className="text-xs" id="pe-modalidade">A reunião será *</Label>
+            <EscolhaModalidade value={c.modalidade} onChange={m => set("contato", { modalidade: m })} />
+          </div>
         </div>
         <div>
-          <Label className="text-xs" htmlFor="pe-local">Local da reunião (opcional)</Label>
-          <Input id="pe-local" className="mt-1.5 h-9" placeholder="Ex.: sede do cliente, garagem central" value={c.local} onChange={ev => set("contato", { local: ev.target.value })} />
+          <Label className="text-xs" htmlFor="pe-local">{remota ? "Link ou plataforma da reunião (opcional)" : "Local da reunião (opcional)"}</Label>
+          <Input id="pe-local" className="mt-1.5 h-9" placeholder={remota ? "Ex.: Teams, Google Meet ou o link do convite" : "Ex.: sede do cliente, garagem central"}
+            value={c.local} onChange={ev => set("contato", { local: ev.target.value })} />
         </div>
-        <Rodape falta={c.reuniaoPe ? [] : ["data e hora da reunião de PE"]} dica="Depois de se apresentar e combinar a data com o cliente, salve o agendamento.">
-          <Button className="h-9" disabled={!c.reuniaoPe} onClick={salvar}><CalendarCheck className="mr-1.5 h-4 w-4" />Salvar agendamento</Button>
+        <Rodape falta={falta} dica="Depois de se apresentar e combinar a data com o cliente, salve o agendamento.">
+          <Button className="h-9" disabled={falta.length > 0} onClick={salvar}><CalendarCheck className="mr-1.5 h-4 w-4" />Salvar agendamento</Button>
         </Rodape>
       </div>
     );
