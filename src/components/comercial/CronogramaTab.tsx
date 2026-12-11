@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { ProjectVisitsTimeline } from "@/components/agendamento/ProjectVisitsTimeline";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSettings } from "@/contexts/SettingsContext";
+import { nomesDeEscolha } from "@/lib/equipe";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +39,7 @@ interface ProjectRow {
 interface Member {
   id: string;
   full_name: string;
+  role: string;
 }
 
 const STATUS_LABEL: Record<EffectiveStatus, string> = {
@@ -126,7 +129,7 @@ export function CronogramaTab() {
         .from("project_activities")
         .select("id, project_id, title, start_date, end_date, status, percent_complete, responsible_id, responsible:team_members(full_name)")
         .order("start_date"),
-      supabase.from("team_members").select("id, full_name").eq("active", true).order("full_name"),
+      supabase.from("team_members").select("id, full_name, role").eq("active", true).order("full_name"),
     ]);
     setProjects((projData as any) || []);
     setActivities((actData as any) || []);
@@ -446,6 +449,7 @@ function ActivityDialog({
   isEditing: boolean;
   onSave: () => void;
 }) {
+  const { settings } = useSettings();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
@@ -464,7 +468,8 @@ function ActivityDialog({
               <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">Sem responsável</SelectItem>
-                {members.map(m => <SelectItem key={m.id} value={m.id}>{m.full_name}</SelectItem>)}
+                {/* quem tem mais de uma função aparece uma vez por função, com a função ao lado */}
+                {nomesDeEscolha(members, r => settings.teamRoles.find(t => t.value === r)?.label ?? r).map(m => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
