@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { checkPerm, PermissionsShape, PermModule, PermAction, PermSection } from "@/lib/permissions";
+import { checkPerm, PermissionsShape, PermModule, PermAction, PermSection, PermScope } from "@/lib/permissions";
 
 export function usePermissions() {
   const { user, isAdmin, loading: authLoading } = useAuth();
@@ -32,7 +32,7 @@ export function usePermissions() {
     [perms, isAdmin]
   );
 
-  const scope: "all" | "own" = perms?.scope === "own" ? "own" : "all";
+  const scope: PermScope = perms?.scope === "own" || perms?.scope === "team" ? perms.scope : "all";
 
   return { can, perms, scope, loading, reload: load };
 }

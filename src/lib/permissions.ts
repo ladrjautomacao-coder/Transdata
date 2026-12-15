@@ -76,8 +76,13 @@ export type PermModule = typeof MODULES[number]["key"];
 export type PermAction = "view" | "create" | "edit" | "delete" | "move_card" | "approve";
 export type PermSection = typeof SECTIONS[number]["key"];
 
+/** Alcance nos projetos: todos; os da equipe (quem responde à pessoa no portal); só os dela. */
+export type PermScope = "all" | "team" | "own";
+
 export interface PermissionsShape {
-  scope?: "all" | "own";
+  scope?: PermScope;
+  /** Nível do portal (1 Leitor … 5 Super admin), na empresa Transdata. */
+  nivel?: number;
   modules?: Partial<Record<PermModule, Partial<Record<PermAction, boolean>>>>;
   sections?: Partial<Record<PermSection, boolean>>;
 }

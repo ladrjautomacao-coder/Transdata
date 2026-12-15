@@ -13,15 +13,35 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   CheckCircle, XCircle, Trash2, KeyRound, Search, Shield, ShieldAlert,
-  UserCheck, UserX, Mail, Clock, RefreshCw, Users, Sparkles, Hourglass,
+  UserCheck, UserX, Mail, Clock, RefreshCw, Users, Sparkles, Hourglass, SlidersHorizontal,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AVAILABLE_ROLES, ROLE_LABELS, USER_AREAS } from "@/lib/permissions";
 import { format, parseISO } from "date-fns";
-import { approveSignup as approveSignupRpc, listPendingSignups, type PendingSignup } from "@/lib/accessRpc";
+import {
+  approveSignup as approveSignupRpc, approveSignupDepartamento, listarDepartamentosPortal, listPendingSignups,
+  niveisDosUsuarios, type DepartamentoPortal, type NivelDoUsuario, type PendingSignup,
+} from "@/lib/accessRpc";
+import { usePermissions } from "@/hooks/usePermissions";
+import { urlDaCentral } from "@/lib/portalAcesso";
 
-/** Papéis que podem ser escolhidos ao liberar um autocadastro. */
+/** Papéis que podem ser escolhidos ao liberar um autocadastro (empresas fora da Transdata). */
 const SIGNUP_ROLES = ["user", ...USER_AREAS, "admin"] as const;
+
+const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Nível do portal no lugar do seletor de papel: na Transdata, ele vem do departamento e dos ajustes. */
+function NivelPortal({ n }: { n: NivelDoUsuario }) {
+  return (
+    <div
+      className="flex h-8 w-[170px] flex-col justify-center rounded-md border bg-muted/30 px-2 text-xs leading-tight"
+      title="Departamento, nível e ajustes ficam na central de permissões do portal"
+    >
+      <span className="truncate font-medium">{n.nivel_nome ?? "Sem nível"}</span>
+      <span className="truncate text-[10px] text-muted-foreground">{n.departamentos ?? "Sem departamento"}</span>
+    </div>
+  );
+}
 
 interface ManagedUser {
   id: string;
@@ -38,12 +58,21 @@ interface ManagedUser {
 export default function UserManagement() {
   const { toast } = useToast();
   const { isSuperAdmin } = useAuth();
+  const { perms } = usePermissions();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingSignup[]>([]);
   const [pendingRole, setPendingRole] = useState<Record<string, string>>({});
+  // Transdata: o acesso segue os níveis do portal (departamentos só chegam para admins da Transdata)
+  const [departamentos, setDepartamentos] = useState<DepartamentoPortal[]>([]);
+  const [niveis, setNiveis] = useState<Map<string, NivelDoUsuario>>(new Map());
+  const [pendingDep, setPendingDep] = useState<Record<string, string>>({});
+  const modoPortal = departamentos.length > 0;
+  const nivelDe = (id: string) => (modoPortal ? niveis.get(id) : undefined);
+  // A central de permissões só abre para o Super admin do portal (nível 5)
+  const abreCentral = perms?.nivel === 5;
   const [confirmAction, setConfirmAction] = useState<{
     type: "delete" | "reset" | "approve" | "ban" | "toggle_role" | "toggle_super";
     user: ManagedUser;
@@ -57,12 +86,22 @@ export default function UserManagement() {
     } else {
       setUsers(data || []);
     }
-    const { data: pendingData } = await listPendingSignups();
+    const [{ data: pendingData }, { data: deps }, { data: nivs }] = await Promise.all([
+      listPendingSignups(), listarDepartamentosPortal(), niveisDosUsuarios(),
+    ]);
     setPending(pendingData ?? []);
-    // Técnico da agenda: já sugere o perfil Implantação (o admin só confirma).
+    setDepartamentos(deps ?? []);
+    setNiveis(new Map((nivs ?? []).map(n => [n.user_id, n])));
+    // Técnico da agenda: já sugere a Implantação (o admin só confirma).
     setPendingRole(r => {
       const next = { ...r };
       for (const p of pendingData ?? []) if (p.technician_name && !next[p.user_id]) next[p.user_id] = "implantacao";
+      return next;
+    });
+    const depImplantacao = (deps ?? []).find(d => semAcento(d.nome).startsWith("implanta"))?.id;
+    setPendingDep(r => {
+      const next = { ...r };
+      for (const p of pendingData ?? []) if (p.technician_name && depImplantacao && !next[p.user_id]) next[p.user_id] = depImplantacao;
       return next;
     });
     setLoading(false);
@@ -70,7 +109,7 @@ export default function UserManagement() {
 
   useEffect(() => { loadUsers(); }, [loadUsers]);
 
-  const executeAction = async (action: string, userId: string, extra?: Record<string, any>) => {
+  const executeAction = async (action: string, userId: string, extra?: Record<string, unknown>) => {
     setActionLoading(userId);
     const { data, error } = await supabase.functions.invoke(`admin-users?action=${action}`, {
       body: { user_id: userId, ...extra },
@@ -122,6 +161,21 @@ export default function UserManagement() {
   };
 
   const approveSignup = async (p: PendingSignup) => {
+    if (modoPortal) {
+      const dep = pendingDep[p.user_id];
+      if (!dep) return;
+      setActionLoading(p.user_id);
+      const { error } = await approveSignupDepartamento(p.user_id, dep);
+      setActionLoading(null);
+      if (error) {
+        toast({ title: "Erro ao liberar acesso", description: error.message, variant: "destructive" });
+        return;
+      }
+      const nome = departamentos.find(d => d.id === dep)?.nome;
+      toast({ title: "Acesso liberado", description: `${p.full_name} entra no departamento ${nome ?? "escolhido"}.` });
+      loadUsers();
+      return;
+    }
     const role = pendingRole[p.user_id];
     if (!role) return;
     setActionLoading(p.user_id);
@@ -157,12 +211,26 @@ export default function UserManagement() {
             <Shield className="h-6 w-6 text-primary" />
             Gerenciamento de Usuários
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">Controle de acesso e permissões do sistema</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {modoPortal
+              ? "Contas, senhas e liberação de acesso. O departamento, o nível e os ajustes de cada pessoa ficam na central de permissões do portal."
+              : "Controle de acesso e permissões do sistema"}
+          </p>
         </div>
-        <Button variant="outline" size="sm" onClick={loadUsers} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-          Atualizar
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          {modoPortal && abreCentral && (
+            <Button variant="outline" size="sm" asChild>
+              <a href={urlDaCentral("acesso-pessoa")}>
+                <SlidersHorizontal className="h-4 w-4 mr-2" />
+                Central de permissões
+              </a>
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={loadUsers} disabled={loading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+            Atualizar
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -194,7 +262,9 @@ export default function UserManagement() {
               <h2 className="text-sm font-semibold">Cadastros aguardando liberação ({pending.length})</h2>
             </div>
             <p className="text-xs text-muted-foreground">
-              Pessoas que criaram a conta pela tela de login. Escolha o perfil e libere o acesso — até lá elas não veem nada no portal.
+              {modoPortal
+                ? "Pessoas que criaram a conta pela tela de login. Escolha o departamento e libere o acesso: o nível e os módulos vêm dele. Até lá elas não veem nada no portal."
+                : "Pessoas que criaram a conta pela tela de login. Escolha o perfil e libere o acesso — até lá elas não veem nada no portal."}
             </p>
             {pending.map(p => (
               <div key={p.user_id} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
@@ -214,13 +284,25 @@ export default function UserManagement() {
                   </div>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                  <Select value={pendingRole[p.user_id] ?? ""} onValueChange={v => setPendingRole(r => ({ ...r, [p.user_id]: v }))}>
-                    <SelectTrigger className="h-8 w-[170px] text-xs"><SelectValue placeholder="Escolher perfil" /></SelectTrigger>
-                    <SelectContent>
-                      {SIGNUP_ROLES.map(r => <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <Button size="sm" className="h-8 text-xs" disabled={!pendingRole[p.user_id] || actionLoading === p.user_id}
+                  {modoPortal ? (
+                    <Select value={pendingDep[p.user_id] ?? ""} onValueChange={v => setPendingDep(r => ({ ...r, [p.user_id]: v }))}>
+                      <SelectTrigger className="h-8 w-[190px] text-xs" aria-label={`Departamento de ${p.full_name}`}>
+                        <SelectValue placeholder="Escolher departamento" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {departamentos.map(d => <SelectItem key={d.id} value={d.id}>{d.nome}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Select value={pendingRole[p.user_id] ?? ""} onValueChange={v => setPendingRole(r => ({ ...r, [p.user_id]: v }))}>
+                      <SelectTrigger className="h-8 w-[170px] text-xs" aria-label={`Perfil de ${p.full_name}`}><SelectValue placeholder="Escolher perfil" /></SelectTrigger>
+                      <SelectContent>
+                        {SIGNUP_ROLES.map(r => <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <Button size="sm" className="h-8 text-xs"
+                    disabled={!(modoPortal ? pendingDep[p.user_id] : pendingRole[p.user_id]) || actionLoading === p.user_id}
                     onClick={() => approveSignup(p)}>
                     <CheckCircle className="h-3.5 w-3.5 mr-1" /> Liberar acesso
                   </Button>
@@ -290,7 +372,7 @@ export default function UserManagement() {
                             <Sparkles className="h-2.5 w-2.5" /> Super Admin
                           </Badge>
                         )}
-                        {user.role === "admin" && (
+                        {user.role === "admin" && !nivelDe(user.id) && (
                           <Badge variant="default" className="text-[10px] px-1.5 py-0">Admin</Badge>
                         )}
                         {user.banned && (
@@ -343,7 +425,7 @@ export default function UserManagement() {
                     >
                       <KeyRound className="h-3.5 w-3.5 mr-1" /> Reset Senha
                     </Button>
-                    <Select
+                    {nivelDe(user.id) ? <NivelPortal n={nivelDe(user.id)!} /> : <Select
                       value={user.role}
                       onValueChange={(newRole) => {
                         if (newRole === user.role) return;
@@ -373,7 +455,7 @@ export default function UserManagement() {
                           </SelectItem>
                         ))}
                       </SelectContent>
-                    </Select>
+                    </Select>}
                     <Button
                       variant="outline"
                       size="sm"

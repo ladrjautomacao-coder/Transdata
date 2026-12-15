@@ -29,6 +29,14 @@ export function irParaLogin(opcoes: { acesso?: "cadastro" | "senha"; voltar?: bo
   window.location.replace("/" + (busca ? `?${busca}` : ""));
 }
 
+/**
+ * A central de permissões do portal (Gerenciador Transdata, /configuracoes/). Desde 15/12/2026 é lá que se
+ * escolhem departamento, nível, alcance e ajustes de cada pessoa; o CS Flow só lê o resultado.
+ */
+export function urlDaCentral(secao?: "permissoes" | "acesso-pessoa" | "pessoas"): string {
+  return "/configuracoes/" + (secao ? `#${secao}` : "");
+}
+
 /** Volta à página inicial do portal (cartões dos sistemas). */
 export function irParaPortal(): void {
   window.location.assign("/");

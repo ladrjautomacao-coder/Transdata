@@ -15,6 +15,7 @@ import { SuperAdminRoute } from "@/components/SuperAdminRoute";
 import { GerenteProjetosRoute } from "@/components/GerenteProjetosRoute";
 import { AppLayout } from "@/components/AppLayout";
 import { IrParaAcesso } from "@/components/IrParaAcesso";
+import { IrParaCentral } from "@/components/IrParaCentral";
 import { BASE_APP } from "@/lib/portalAcesso";
 import Dashboard from "./pages/Dashboard";
 import Projects from "./pages/Projects";
@@ -40,7 +41,6 @@ import AcervoTecnico from "./pages/AcervoTecnico";
 import AreaImplantador from "./pages/AreaImplantador";
 
 import UserManagement from "./pages/UserManagement";
-import PermissionsAdmin from "./pages/PermissionsAdmin";
 import SystemSettings from "./pages/SystemSettings";
 import ProjectTypes from "./pages/ProjectTypes";
 import SystemManual from "./pages/SystemManual";
@@ -99,7 +99,8 @@ function AppRoutes() {
           <Route path="/admin/equipe" element={<AdminRoute><TeamMembers /></AdminRoute>} />
           <Route path="/admin/produtos" element={<AdminRoute><Products /></AdminRoute>} />
           <Route path="/admin/usuarios" element={<AdminRoute><UserManagement /></AdminRoute>} />
-          <Route path="/admin/permissoes" element={<AdminRoute><PermissionsAdmin /></AdminRoute>} />
+          {/* as permissões seguem os níveis do portal: o painel antigo leva à central de permissões */}
+          <Route path="/admin/permissoes" element={<IrParaCentral secao="permissoes" />} />
           <Route path="/admin/configuracoes" element={<AdminRoute><SystemSettings /></AdminRoute>} />
           <Route path="/admin/tipos-projeto" element={<AdminRoute><ProjectTypes /></AdminRoute>} />
           <Route path="/manual" element={<SystemManual />} />

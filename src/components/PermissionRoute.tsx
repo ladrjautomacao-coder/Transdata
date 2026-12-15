@@ -2,7 +2,7 @@ import { Navigate } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { PermAction, PermModule } from "@/lib/permissions";
 
-/** Libera a rota conforme o painel de Permissões (admin e super_admin sempre passam). */
+/** Libera a rota conforme as permissões (na Transdata, os níveis do portal; admin e super_admin sempre passam). */
 export function PermissionRoute({ module, action = "view", children }: { module: PermModule; action?: PermAction; children: React.ReactNode }) {
   const { can, loading } = usePermissions();
 

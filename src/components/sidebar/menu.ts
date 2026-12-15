@@ -1,5 +1,5 @@
 import {
-  FolderKanban, LayoutDashboard, HardHat, BookOpenCheck, Users, ShieldCheck, Settings, KeyRound, LifeBuoy, Wallet,
+  FolderKanban, LayoutDashboard, HardHat, BookOpenCheck, Users, ShieldCheck, Settings, LifeBuoy, Wallet,
   Eye, FileUp, Tag, CalendarPlus, CalendarRange, BookOpen, ClipboardCheck, LayoutGrid, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -72,7 +72,6 @@ export function gruposDoMenu(badges: SidebarBadges = {}): NavGroupDef[] {
       items: [
         { title: "Equipe", url: "/admin/equipe", icon: Users, module: "admin_team" },
         { title: "Usuários", url: "/admin/usuarios", icon: ShieldCheck, module: "admin_users" },
-        { title: "Permissões", url: "/admin/permissoes", icon: KeyRound, module: "admin_users" },
         { title: "Configurações", url: "/admin/configuracoes", icon: Settings, module: "admin_settings" },
         { title: "Personalização", url: "/admin/tipos-projeto", icon: Tag, module: "admin_settings" },
         { title: "Manual do Sistema", url: "/manual", icon: BookOpenCheck, module: "admin_manual" },
