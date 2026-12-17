@@ -76,7 +76,7 @@ function MenuUsuario() {
 
 /**
  * Faixa superior do portal, de ponta a ponta: menu lateral, marca, busca (Ctrl+K) no centro e, à
- * direita, assistente, avisos, a conta e o selo de conexão.
+ * direita, o botão do portal principal, assistente, avisos, a conta e o selo de conexão.
  */
 export function FaixaPortal() {
   const { toggleSidebar, isMobile, state, openMobile } = useSidebar();
@@ -110,6 +110,13 @@ export function FaixaPortal() {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        {/* volta à página inicial do portal (os quadrantes de todos os sistemas), como na Melhoria Contínua.
+            Abaixo de 640px não cabe na faixa: lá fica o "Ir para o portal" do menu da conta. */}
+        <button type="button" onClick={irParaPortal} aria-label="Portal principal" title="Voltar ao portal principal, com todos os sistemas"
+          className="botao-faixa hidden sm:inline-grid xl:inline-flex xl:w-auto xl:items-center xl:gap-2 xl:px-3">
+          <LayoutGrid className="h-[18px] w-[18px] shrink-0" aria-hidden />
+          <span className="hidden whitespace-nowrap text-xs font-medium xl:inline">Portal principal</span>
+        </button>
         <AssistantWidget />
         <InstallAppButton />
         <AlertsBell />
