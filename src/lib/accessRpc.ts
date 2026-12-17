@@ -29,7 +29,7 @@ export interface DepartamentoPortal {
 
 export interface NivelDoUsuario {
   user_id: string;
-  /** 1 Leitor, 2 Colaborador, 3 Gestor, 4 Administrador, 5 Super admin; null sem conta calculada. */
+  /** 1 Leitura, 2 Editor, 4 Administrador, 5 Super admin (o 3 saiu em 17/12/2026); null sem conta calculada. */
   nivel: number | null;
   nivel_nome: string | null;
   /** Nomes dos departamentos, separados por vírgula. */

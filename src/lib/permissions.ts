@@ -81,7 +81,7 @@ export type PermScope = "all" | "team" | "own";
 
 export interface PermissionsShape {
   scope?: PermScope;
-  /** Nível do portal (1 Leitor … 5 Super admin), na empresa Transdata. */
+  /** Nível do portal (1 Leitura, 2 Editor, 4 Administrador, 5 Super admin), na empresa Transdata. */
   nivel?: number;
   modules?: Partial<Record<PermModule, Partial<Record<PermAction, boolean>>>>;
   sections?: Partial<Record<PermSection, boolean>>;
